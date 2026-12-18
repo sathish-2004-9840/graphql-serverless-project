@@ -72,8 +72,12 @@ async function startServer() {
     resolvers,
   });
 
+  const port = Number(process.env.PORT) || 4000;
+
+  // Bind every interface so other Docker containers can reach this process.
+  // Locally, http://localhost:4000 still works.
   const { url } = await startStandaloneServer(server, {
-    listen: { port: 4000 },
+    listen: { port, host: "0.0.0.0" },
   });
 
   console.log(`GraphQL Server ready at ${url}`);
