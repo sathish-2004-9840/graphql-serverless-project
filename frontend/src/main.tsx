@@ -7,7 +7,7 @@ import App from './App.tsx'
 
 // Docker builds set VITE_GRAPHQL_URL (for example /graphql).
 // Local `npm run dev` keeps talking to the backend on port 4000.
-const graphqlUrl = import.meta.env.VITE_GRAPHQL_URL || 'http://localhost:4000/'
+const graphqlUrl = import.meta.env.VITE_GRAPHQL_URL || 'https://6j6aibi5jd.execute-api.ap-south-1.amazonaws.com/graphql'
 
 const client = new ApolloClient({
   link: new HttpLink({

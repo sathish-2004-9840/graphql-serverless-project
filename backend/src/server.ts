@@ -1,7 +1,9 @@
-
 import { ApolloServer } from "@apollo/server";
 import { startStandaloneServer } from "@apollo/server/standalone";
 import pool from "./db";
+import {
+  ApolloServerPluginLandingPageLocalDefault,
+} from "@apollo/server/plugin/landingPage/default";
 
 const typeDefs = `
   type User {
@@ -16,8 +18,9 @@ const typeDefs = `
     user(id: ID!): User
   }
 
-  type Mutation {
+    type Mutation {
     createUser(name: String!, email: String!, role: String!): User!
+    updateUser(id: ID!, name: String!, email: String!, role: String!): User!
     deleteUser(id: ID!): Boolean!
   }
 `;
@@ -54,7 +57,29 @@ const resolvers = {
 
       return result.rows[0];
     },
+        updateUser: async (
+      _: unknown,
+      args: {
+        id: string;
+        name: string;
+        email: string;
+        role: string;
+      }
+    ) => {
+      const result = await pool.query(
+        `UPDATE users
+         SET name = $2, email = $3, role = $4
+         WHERE id = $1
+         RETURNING id, name, email, role`,
+        [args.id, args.name, args.email, args.role]
+      );
 
+      if (result.rows.length === 0) {
+        throw new Error("User not found");
+      }
+
+      return result.rows[0];
+    },
     deleteUser: async (_: unknown, args: { id: string }) => {
       const result = await pool.query(
         "DELETE FROM users WHERE id = $1 RETURNING id",
@@ -70,12 +95,15 @@ async function startServer() {
   const server = new ApolloServer({
     typeDefs,
     resolvers,
+    plugins: [
+      ApolloServerPluginLandingPageLocalDefault({
+        embed: true,
+      }),
+    ],
   });
 
   const port = Number(process.env.PORT) || 4000;
 
-  // Bind every interface so other Docker containers can reach this process.
-  // Locally, http://localhost:4000 still works.
   const { url } = await startStandaloneServer(server, {
     listen: { port, host: "0.0.0.0" },
   });

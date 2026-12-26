@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { gql } from "@apollo/client";
 import { useQuery, useMutation } from "@apollo/client/react";
@@ -24,10 +25,15 @@ const GET_USERS = gql`
 const CREATE_USER = gql`
   mutation CreateUser($name: String!, $email: String!, $role: String!) {
     createUser(name: $name, email: $email, role: $role) {
-      id
-      name
-      email
-      role
+      id name email role
+    }
+  }
+`;
+
+const UPDATE_USER = gql`
+  mutation UpdateUser($id: ID!, $name: String!, $email: String!, $role: String!) {
+    updateUser(id: $id, name: $name, email: $email, role: $role) {
+      id name email role
     }
   }
 `;
@@ -42,43 +48,60 @@ function App() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
 
-  const { data, loading, error, refetch } = useQuery<{ users: User[] }>(
-    GET_USERS
-  );
+  const { data, loading, error, refetch } = useQuery<{ users: User[] }>(GET_USERS);
 
   const [createUser] = useMutation(CREATE_USER);
+  const [updateUser] = useMutation(UPDATE_USER);
   const [deleteUser] = useMutation(DELETE_USER);
 
   const users = data?.users ?? [];
 
-  const addUser = async () => {
+  const resetForm = () => {
+    setName("");
+    setEmail("");
+    setRole("");
+    setEditingId(null);
+  };
+
+  const saveUser = async () => {
     if (!name.trim() || !email.trim() || !role.trim()) {
       alert("Please fill all fields");
       return;
     }
 
     try {
-      await createUser({
-        variables: { name, email, role },
-      });
+      if (editingId) {
+        await updateUser({
+          variables: { id: editingId, name, email, role },
+        });
+      } else {
+        await createUser({
+          variables: { name, email, role },
+        });
+      }
 
-      setName("");
-      setEmail("");
-      setRole("");
+      resetForm();
       await refetch();
     } catch (err) {
       console.error(err);
-      alert("Unable to create user");
+      alert("Unable to save user");
     }
   };
 
-  const removeUser = async (id: string) => {
-    try {
-      await deleteUser({
-        variables: { id },
-      });
+  const editUser = (user: User) => {
+    setEditingId(user.id);
+    setName(user.name);
+    setEmail(user.email);
+    setRole(user.role);
+  };
 
+  const removeUser = async (id: string) => {
+    if (!window.confirm("Are you sure you want to delete this user?")) return;
+
+    try {
+      await deleteUser({ variables: { id } });
       await refetch();
     } catch (err) {
       console.error(err);
@@ -87,7 +110,6 @@ function App() {
   };
 
   if (loading) return <h2>Loading users...</h2>;
-
   if (error) return <h2>GraphQL Error: {error.message}</h2>;
 
   return (
@@ -96,7 +118,7 @@ function App() {
       <p>GraphQL-Based Serverless Application</p>
 
       <div className="form">
-        <h2>Add New User</h2>
+        <h2>{editingId ? "Edit User" : "Add New User"}</h2>
 
         <input
           type="text"
@@ -119,7 +141,13 @@ function App() {
           onChange={(e) => setRole(e.target.value)}
         />
 
-        <button onClick={addUser}>Add User</button>
+        <button onClick={saveUser}>
+          {editingId ? "Update User" : "Add User"}
+        </button>
+
+        {editingId && (
+          <button onClick={resetForm}>Cancel</button>
+        )}
       </div>
 
       <div className="users">
@@ -133,9 +161,9 @@ function App() {
               <h3>{user.name}</h3>
               <p>Email: {user.email}</p>
               <p>Role: {user.role}</p>
-              <button onClick={() => removeUser(user.id)}>
-                Delete
-              </button>
+
+              <button onClick={() => editUser(user)}>Edit</button>
+              <button onClick={() => removeUser(user.id)}>Delete</button>
             </div>
           ))
         )}
